@@ -24,6 +24,8 @@ class GitRepository:
         cf = repo_file(self, "config")
 
         if cf and os.path.exists(cf):
+            self.conf.read([cf])
+        elif not force:
             raise Exception("Configuration file missiong")
 
         if not force:
@@ -89,7 +91,7 @@ def repo_default_config() -> configparser.ConfigParser:
     ret = configparser.ConfigParser()
 
     ret.add_section("core")
-    ret.set("core", "repository", "0")
+    ret.set("core", "repositoryformatversion", "0")
     ret.set("core", "filename", "false")
     ret.set("core", "bare", "false")
 
@@ -135,3 +137,30 @@ def repo_create(path: str) -> GitRepository:
         config.write(f)
 
     return repo
+
+
+def repo_find(path: str = ".", required: bool = True) -> GitRepository | None:
+    """look for the git repository of current directory.
+    Starting at the current directory and recursing back to '/'.
+
+    Args:
+        path (str, optional): the current directory path.
+        required (bool, optional): raise exception if the repository doesn't exist. Defaults to True.
+
+    Returns:
+        GitRepository | None: return the GitRepository object if the repository exists, return None if it doesn't exist.
+    """
+    path = os.path.realpath(path)
+
+    if os.path.isdir(os.path.join(path, ".git")):
+        return GitRepository(path)
+
+    parent = os.path.realpath(os.path.join(path, ".."))
+
+    if parent == path:
+        if required:
+            raise Exception("No git directory.")
+        else:
+            return None
+
+    return repo_find(parent, required)
